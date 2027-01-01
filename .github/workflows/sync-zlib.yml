@@ -1,0 +1,181 @@
+# Checks upstream heartleo/zlib daily for new releases, updates plugin.json,
+# validates all platform binaries with dalibre-plugin check, and automatically
+# publishes a new GitHub release for Dalibre.
+name: Sync zlib CLI
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-zlib
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check upstream heartleo/zlib release
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node <<'EOF'
+          const { execFileSync } = require("node:child_process");
+          const fs = require("node:fs");
+
+          const plugin = JSON.parse(fs.readFileSync("plugin.json", "utf8"));
+          const currentZlib = plugin.tools.zlib.version;
+
+          const release = JSON.parse(
+            execFileSync("gh", ["api", "repos/heartleo/zlib/releases/latest"], { encoding: "utf8" })
+          );
+          if (release.draft || release.prerelease) {
+            console.log("Latest release is draft/prerelease; skipping.");
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, "updated=false\n");
+            process.exit(0);
+          }
+
+          const latestTag = String(release.tag_name || "").trim();
+          const latestZlib = latestTag.replace(/^v/, "");
+
+          const parseSemver = (v) => {
+            const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(v);
+            if (!m) throw new Error(`Unsupported version format: ${v}`);
+            return m.slice(1).map(Number);
+          };
+
+          const cmp = (a, b) => {
+            for (let i = 0; i < 3; i++) {
+              if (a[i] !== b[i]) return a[i] - b[i];
+            }
+            return 0;
+          };
+
+          if (cmp(parseSemver(latestZlib), parseSemver(currentZlib)) <= 0) {
+            console.log(`Already up to date (current=${currentZlib}, latest=${latestZlib}).`);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, "updated=false\n");
+            process.exit(0);
+          }
+
+          const checksumsText = execFileSync(
+            "gh",
+            ["release", "download", latestTag, "--repo", "heartleo/zlib", "-p", "checksums.txt", "-O", "-"],
+            { encoding: "utf8" }
+          );
+
+          const checksums = new Map();
+          for (const line of checksumsText.split(/\r?\n/)) {
+            const parts = line.trim().split(/\s+/);
+            if (parts.length === 2 && /^[0-9a-f]{64}$/i.test(parts[0])) {
+              checksums.set(parts[1].replace(/^\*/, ""), parts[0].toLowerCase());
+            }
+          }
+
+          const assetMap = new Map(release.assets.map((a) => [a.name, a]));
+          const platformSpecs = [
+            { key: "darwin-amd64", file: `zlib_${latestZlib}_darwin_x86_64.tar.gz`, bin: "zlib" },
+            { key: "darwin-arm64", file: `zlib_${latestZlib}_darwin_arm64.tar.gz`, bin: "zlib" },
+            { key: "linux-amd64", file: `zlib_${latestZlib}_linux_x86_64.tar.gz`, bin: "zlib" },
+            { key: "linux-arm64", file: `zlib_${latestZlib}_linux_arm64.tar.gz`, bin: "zlib" },
+            { key: "windows-amd64", file: `zlib_${latestZlib}_windows_x86_64.zip`, bin: "zlib.exe" },
+            { key: "windows-arm64", file: `zlib_${latestZlib}_windows_arm64.zip`, bin: "zlib.exe" },
+          ];
+
+          const newPlatforms = {};
+          for (const spec of platformSpecs) {
+            const asset = assetMap.get(spec.file);
+            const sha256 = checksums.get(spec.file);
+            if (!asset || !sha256) {
+              throw new Error(`Missing release asset or checksum for ${spec.file}`);
+            }
+            newPlatforms[spec.key] = {
+              url: asset.browser_download_url,
+              sha256,
+              size: asset.size,
+              bin: spec.bin,
+            };
+          }
+
+          const prevPluginVersion = plugin.version;
+          const [major, minor, patch] = parseSemver(prevPluginVersion);
+          const nextPluginVersion = `${major}.${minor}.${patch + 1}`;
+
+          plugin.version = nextPluginVersion;
+          plugin.tools.zlib.version = latestZlib;
+          plugin.tools.zlib.platforms = newPlatforms;
+
+          fs.writeFileSync("plugin.json", JSON.stringify(plugin, null, 2) + "\n");
+
+          const out = [
+            "updated=true",
+            `prev_plugin_version=${prevPluginVersion}`,
+            `new_plugin_version=${nextPluginVersion}`,
+            `prev_zlib_version=${currentZlib}`,
+            `new_zlib_version=${latestZlib}`,
+            `new_zlib_tag=${latestTag}`,
+          ].join("\n") + "\n";
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, out);
+          console.log(`Updated plugin.json: plugin ${prevPluginVersion} -> ${nextPluginVersion}, zlib ${currentZlib} -> ${latestZlib}`);
+          EOF
+
+      - name: Install dalibre-plugin CLI
+        if: steps.check.outputs.updated == 'true'
+        run: npm install -g dalibre-plugin@^0.6.0
+
+      - name: Validate plugin and all zlib binaries
+        if: steps.check.outputs.updated == 'true'
+        run: dalibre-plugin check .
+
+      - name: Commit, tag, pack, and publish GitHub Release
+        if: steps.check.outputs.updated == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREV_PLUGIN_VER: ${{ steps.check.outputs.prev_plugin_version }}
+          NEW_PLUGIN_VER: ${{ steps.check.outputs.new_plugin_version }}
+          PREV_ZLIB_VER: ${{ steps.check.outputs.prev_zlib_version }}
+          NEW_ZLIB_VER: ${{ steps.check.outputs.new_zlib_version }}
+          NEW_ZLIB_TAG: ${{ steps.check.outputs.new_zlib_tag }}
+        run: |
+          TAG="v${NEW_PLUGIN_VER}"
+          if git rev-parse "$TAG" >/dev/null 2>&1; then
+            echo "::error::Tag ${TAG} already exists"
+            exit 1
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add plugin.json
+          git commit -m "chore(deps): bump bundled zlib CLI from ${PREV_ZLIB_VER} to ${NEW_ZLIB_VER} (${TAG})"
+          git tag "$TAG"
+          git push origin main "$TAG"
+
+          mkdir -p dist
+          dalibre-plugin pack . -o dist
+
+          node -e '
+          const fs = require("node:fs");
+          const notes = [
+            "### What\x27s Changed",
+            "",
+            `- **Updated bundled \`zlib\` CLI**: Upgraded \`tools.zlib\` from \`v${process.env.PREV_ZLIB_VER}\` to [\`${process.env.NEW_ZLIB_TAG}\`](https://github.com/heartleo/zlib/releases/tag/${process.env.NEW_ZLIB_TAG}) for all supported platforms (macOS, Linux, and Windows).`,
+            "",
+            `**Full Changelog**: https://github.com/${process.env.GITHUB_REPOSITORY}/compare/v${process.env.PREV_PLUGIN_VER}...v${process.env.NEW_PLUGIN_VER}`,
+          ].join("\n") + "\n";
+          fs.writeFileSync("dist/release-notes.md", notes);
+          '
+
+          gh release create "$TAG" "dist/zlib.books-${NEW_PLUGIN_VER}.dalibre-plugin" \
+            --title "$TAG" \
+            --notes-file dist/release-notes.md

@@ -2,7 +2,7 @@
   "$schema": "./sdk/plugin.schema.json",
   "id": "zlib.books",
   "name": "Z-Library",
-  "version": "2.0.5",
+  "version": "2.0.6",
   "api": 1,
   "dalibre": ">=0.6.0",
   "icon": "book-open",
@@ -159,7 +159,7 @@
   ],
   "tools": {
     "zlib": {
-      "version": "0.0.14",
+      "version": "0.0.19",
       "min": "0.0.13",
       "homepage": "https://github.com/heartleo/zlib",
       "license": "MIT",
@@ -169,39 +169,39 @@
       },
       "platforms": {
         "darwin-amd64": {
-          "url": "https://github.com/heartleo/zlib/releases/download/v0.0.14/zlib_0.0.14_darwin_x86_64.tar.gz",
-          "sha256": "5249c40ba485932b31186f30b2e6b6725c9f1f985b25765e02d9c1bb71cbaf7b",
-          "size": 6149491,
+          "url": "https://github.com/heartleo/zlib/releases/download/v0.0.19/zlib_0.0.19_darwin_x86_64.tar.gz",
+          "sha256": "fea1b6b981b6b00bfabe91a64ed51673d4b6c613f9e329b49ba9d1970eeedd99",
+          "size": 7694886,
           "bin": "zlib"
         },
         "darwin-arm64": {
-          "url": "https://github.com/heartleo/zlib/releases/download/v0.0.14/zlib_0.0.14_darwin_arm64.tar.gz",
-          "sha256": "0442dfd5d4e6482e8635a5b2441f68a83abbc14d84e22e1d8a760560ab7b72ed",
-          "size": 5729797,
+          "url": "https://github.com/heartleo/zlib/releases/download/v0.0.19/zlib_0.0.19_darwin_arm64.tar.gz",
+          "sha256": "ae3791810384ff94ec9ea78ff308b8a5cd9da81ed6319484d65b286af7883e35",
+          "size": 7210164,
           "bin": "zlib"
         },
         "linux-amd64": {
-          "url": "https://github.com/heartleo/zlib/releases/download/v0.0.14/zlib_0.0.14_linux_x86_64.tar.gz",
-          "sha256": "d9a066b7f97edc4f6046d342183cd82d095ba311e880fbf3bc1dd0b341362651",
-          "size": 6047147,
+          "url": "https://github.com/heartleo/zlib/releases/download/v0.0.19/zlib_0.0.19_linux_x86_64.tar.gz",
+          "sha256": "3c1c4ad542fa09bc920b556da97df2326d568b4533082e0fc32592a0347f49ca",
+          "size": 7571000,
           "bin": "zlib"
         },
         "linux-arm64": {
-          "url": "https://github.com/heartleo/zlib/releases/download/v0.0.14/zlib_0.0.14_linux_arm64.tar.gz",
-          "sha256": "1abcefcc5818c9647060c8ba586b4947fad726b7e20e2d27de6622ae9a1fffa9",
-          "size": 5500872,
+          "url": "https://github.com/heartleo/zlib/releases/download/v0.0.19/zlib_0.0.19_linux_arm64.tar.gz",
+          "sha256": "3716df7a56975423e835e36242c7f7a2e5def7939422d6c97e929130d8948a96",
+          "size": 6930879,
           "bin": "zlib"
         },
         "windows-amd64": {
-          "url": "https://github.com/heartleo/zlib/releases/download/v0.0.14/zlib_0.0.14_windows_x86_64.zip",
-          "sha256": "57948e02984edeab21ffcb94c54fc16cc2802acc1e2a1864e356469999523372",
-          "size": 6228613,
+          "url": "https://github.com/heartleo/zlib/releases/download/v0.0.19/zlib_0.0.19_windows_x86_64.zip",
+          "sha256": "5459632be8952489f3a13ee084f4ff41193a48674772f02b66bb52516c836499",
+          "size": 7788916,
           "bin": "zlib.exe"
         },
         "windows-arm64": {
-          "url": "https://github.com/heartleo/zlib/releases/download/v0.0.14/zlib_0.0.14_windows_arm64.zip",
-          "sha256": "8febd034ff8a25ba5476f87d3185dd71b73da0330f4f0baf1adfc4c58c2cae8b",
-          "size": 5586932,
+          "url": "https://github.com/heartleo/zlib/releases/download/v0.0.19/zlib_0.0.19_windows_arm64.zip",
+          "sha256": "11d09de7fc421e0d98b2f2dc082960ebdb294816376147ef42765ccfc01fd1e4",
+          "size": 7027478,
           "bin": "zlib.exe"
         }
       }
